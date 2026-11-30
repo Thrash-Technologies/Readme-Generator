@@ -1,0 +1,10 @@
+# personal data (keep only the sample)
+data/*.json
+!data/example.json
+output/
+
+# local environment
+venv/
+__pycache__/
+node_modules/
+.DS_Store

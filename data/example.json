@@ -1,0 +1,84 @@
+{
+  "theme": { "accent": "#fed001", "dark": "#2d2d2d", "badge_style": "for-the-badge" },
+  "sections": [
+    {
+      "type": "header",
+      "title": "Pixel Pomodoro",
+      "tagline": "A tiny pixel-art focus timer for your terminal.",
+      "align": "left",
+      "badges": [
+        { "label": "Python", "variant": "accent", "logo": "python" },
+        { "label": "Textual", "variant": "dark" },
+        { "label": "License GPLv3", "variant": "dark", "logo": "gnu" }
+      ]
+    },
+    {
+      "type": "images",
+      "title": "Preview",
+      "align": "center",
+      "images": [
+        { "src": "docs/preview-1.png", "alt": "Timer view", "width": "48%" },
+        { "src": "docs/preview-2.png", "alt": "Stats view", "width": "48%" }
+      ]
+    },
+    { "type": "note", "text": "Screenshots are fictional." },
+    {
+      "type": "bullets",
+      "title": "Features",
+      "points": [
+        "**Focus sessions**: work and break cycles with a pixel-art progress bar.",
+        "**Local stats**: history stays in a plain JSON file on your machine.",
+        "**Configurable**: every option is a command-line flag."
+      ]
+    },
+    {
+      "type": "code",
+      "title": "Installation",
+      "lang": "bash",
+      "code": "git clone https://github.com/username/pixel-pomodoro\ncd pixel-pomodoro\npip install -r requirements.txt"
+    },
+    {
+      "type": "code",
+      "title": "Usage",
+      "text": "Start a 25-minute session with a 5-minute break:",
+      "lang": "bash",
+      "code": "python pomodoro.py --work 25 --break 5"
+    },
+    {
+      "type": "table",
+      "title": "Options",
+      "headers": ["Flag", "Default", "Description"],
+      "rows": [
+        ["`--work`", "25", "Work minutes"],
+        ["`--break`", "5", "Break minutes"]
+      ]
+    },
+    {
+      "type": "groups",
+      "title": "Tech Stack",
+      "groups": [
+        { "name": "Core", "badges": [
+          { "label": "Python", "variant": "dark", "logo": "python" }
+        ] },
+        { "name": "Tooling", "badges": [
+          { "label": "Git", "variant": "dark", "logo": "git" },
+          { "label": "GitHub Actions", "variant": "dark", "logo": "githubactions" }
+        ] }
+      ],
+      "rule": true
+    },
+    {
+      "type": "paragraph",
+      "title": "License",
+      "text": "Released under the GNU General Public License v3.0 or later."
+    },
+    {
+      "type": "badges",
+      "title": "Connect",
+      "badges": [
+        { "label": "Portfolio", "url": "https://example.com", "variant": "accent", "logo": "google-chrome" },
+        { "label": "Email", "url": "mailto:me@example.com", "variant": "dark", "logo": "gmail" }
+      ]
+    }
+  ]
+}

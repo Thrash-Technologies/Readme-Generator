@@ -1,0 +1,80 @@
+{# readme.md.j2 | Copyright (C) 2026 Muhammad Zaini | GPL-3.0-or-later
+   Rendered by Jinja2 (generate.py) AND nunjucks (app.js): only syntax valid in both.
+   Output lines start at column 0; tidy() collapses surplus blank lines.
+   Never read dict keys named items/keys/values/get: Jinja2 returns the method. #}
+{% macro badge(b, theme) -%}
+{%- set variant = b.variant or "dark" -%}
+{%- set bg = (b.bg or (theme.accent if variant == "accent" else theme.dark)) | replace("#", "") -%}
+{%- set fg = (b.logo_color or (theme.dark if variant == "accent" else theme.accent)) | replace("#", "") -%}
+{%- set style = b.style or theme.badge_style -%}
+{%- set lbl = b.label | replace("-", "--") | replace("_", "__") | urlencode -%}
+{%- set logo = ("&logo=" ~ b.logo ~ "&logoColor=" ~ fg) if b.logo else "" -%}
+{%- set img = "![" ~ b.label ~ "](https://img.shields.io/badge/" ~ lbl ~ "-" ~ bg ~ "?style=" ~ style ~ logo ~ ")" -%}
+{%- if b.url -%}[{{ img }}]({{ b.url }}){%- else -%}{{ img }}{%- endif -%}
+{%- endmacro %}
+{% for s in sections %}
+{% if s.type == "header" %}
+<div align="{{ s.align or 'left' }}">
+
+# {{ s.title }}
+
+{% if s.tagline %}**{{ s.tagline }}**{% endif %}
+
+{% for b in s.badges -%}
+{{ badge(b, theme) }}
+{% endfor %}
+
+</div>
+{% else %}
+{% if s.title %}
+## {{ s.title }}
+{% endif %}
+
+{% if s.type == "paragraph" %}
+{{ s.text }}
+{% elif s.type == "note" %}
+> {{ s.text | replace("\n", "\n> ") }}
+{% elif s.type == "bullets" %}
+{% for p in s.points -%}
+- {{ p }}
+{% endfor %}
+{% elif s.type == "code" %}
+{% if s.text %}
+{{ s.text }}
+
+{% endif %}
+```{{ s.lang or "" }}
+{{ s.code }}
+```
+{% elif s.type == "table" %}
+|{% for h in s.headers %} {{ h }} |{% endfor %}
+|{% for h in s.headers %} --- |{% endfor %}
+{% for r in s.rows -%}
+|{% for c in r %} {{ c }} |{% endfor %}
+{% endfor %}
+{% elif s.type == "images" %}
+<p align="{{ s.align or 'center' }}">
+{% for im in s.images -%}
+<img src="{{ im.src }}" width="{{ im.width or '48%' }}" alt="{{ im.alt or '' }}">
+{% endfor -%}
+</p>
+{% elif s.type == "badges" %}
+{% for b in s.badges -%}
+{{ badge(b, theme) }}
+{% endfor %}
+{% elif s.type == "groups" %}
+{% for g in s.groups %}
+### {{ g.name }}
+
+{% for b in g.badges -%}
+{{ badge(b, theme) }}
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% endif %}
+{% if s.rule %}
+
+---
+{% endif %}
+{% endfor %}

@@ -1,0 +1,202 @@
+/*
+ * README Generator (web) | Copyright (C) 2026 Muhammad Zaini
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Renders templates/readme.md.j2 with nunjucks, entirely in the browser.
+ */
+"use strict";
+
+// Keep in sync with DEFAULT_THEME in generate.py
+const DEFAULT_THEME = { accent: "#fed001", dark: "#2d2d2d", badge_style: "for-the-badge" };
+const SECTION_TYPES = ["paragraph", "bullets", "code", "table", "images", "badges", "groups", "note", "header"];
+const TYPE_LABEL = {
+  header: "Header", paragraph: "Paragraph", note: "Note", bullets: "Bullets", code: "Code block",
+  table: "Table", images: "Images", badges: "Badges / links", groups: "Grouped badges",
+};
+const STORE_KEY = "readme-generator-data";
+const BADGE_COLS = ["label", "url", "variant", "logo"];
+const IMG_COLS = ["src", "alt", "width"];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const getPath = (o, p) => p.split(".").reduce((a, k) => (a == null ? a : a[k]), o);
+const setPath = (o, p, v) => { const ks = p.split("."), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+
+let data, example, template;
+const env = new nunjucks.Environment(null, { autoescape: false });
+
+/* ---------- text <-> data kinds (one line per item, columns split by "|") ---------- */
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
+const toCols = (arr, names) => (arr || []).map((o) => {
+  const c = names.map((n) => o[n] || "");
+  while (c.length && !c[c.length - 1]) c.pop();
+  return c.join(" | ");
+}).join("\n");
+const fromCols = (t, names) => t.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+  const c = l.split("|").map((x) => x.trim());
+  return clean(Object.fromEntries(names.map((n, i) => [n, c[i]])));
+});
+const KINDS = {
+  lines:  { to: (v) => (v || []).join("\n"), from: (t) => t.split("\n").map((s) => s.trim()).filter(Boolean) },
+  badges: { to: (v) => toCols(v, BADGE_COLS), from: (t) => fromCols(t, BADGE_COLS) },
+  images: { to: (v) => toCols(v, IMG_COLS),   from: (t) => fromCols(t, IMG_COLS) },
+};
+const tableToText = (s) => [s.headers || [], ...(s.rows || [])].map((r) => r.join(" | ")).join("\n");
+const textToTable = (s, t) => {
+  const L = t.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((r) => r.some(Boolean));
+  s.headers = L[0] || []; s.rows = L.slice(1);
+};
+
+/* ---------- rendering ---------- */
+// Keep in sync with tidy() in generate.py
+function tidy(text) {
+  return text.split("```").map((p, i) => (i % 2 ? p : p.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n"))).join("```").trim() + "\n";
+}
+function render() {
+  const theme = { ...DEFAULT_THEME, ...(data.theme || {}) };
+  return tidy(env.renderString(template, { sections: data.sections || [], theme }));
+}
+function showError(msg) { $("err").hidden = !msg; $("err").textContent = msg || ""; }
+function update() {
+  try {
+    const md = render();
+    $("raw").textContent = md;
+    const html = DOMPurify.sanitize(marked.parse(md));
+    $("rendered").innerHTML = html;
+    $("rendered").querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener"; });
+    showError("");
+  } catch (e) { showError("Render error: " + e.message); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
+}
+
+/* ---------- form ---------- */
+function newSection(type) {
+  const base = {
+    header: { title: "Project Name", tagline: "", align: "left", badges: [] },
+    paragraph: { title: "About", text: "" },
+    note: { text: "" },
+    bullets: { title: "Features", points: [] },
+    code: { title: "Usage", lang: "bash", text: "", code: "" },
+    table: { title: "Options", headers: ["Name", "Description"], rows: [] },
+    images: { title: "Preview", align: "center", images: [] },
+    badges: { title: "Connect", badges: [] },
+    groups: { title: "Tech Stack", groups: [{ name: "Group", badges: [] }] },
+  };
+  return { type, ...base[type] };
+}
+function F(label, path, o = {}) {
+  const raw = getPath(data, path);
+  const val = o.kind === "table" ? tableToText(raw) : o.kind ? KINDS[o.kind].to(raw) : raw;
+  const k = o.kind ? ` data-kind="${o.kind}"` : "";
+  const ph = o.ph ? ` placeholder="${esc(o.ph)}"` : "";
+  const input = o.area
+    ? `<textarea rows="${o.rows || 4}" data-path="${path}"${k}${ph}>${esc(val)}</textarea>`
+    : `<input data-path="${path}" value="${esc(val)}"${ph}>`;
+  return `<label class="f"><span>${label}</span>${input}</label>`;
+}
+const SEL = (label, path, opts) => `<label class="f"><span>${label}</span><select data-path="${path}">${opts.map((o) => `<option${o === getPath(data, path) ? " selected" : ""}>${o}</option>`).join("")}</select></label>`;
+const BADGE_PH = "label | url | accent or dark | logo (one badge per line)";
+
+function sectionCard(s, i) {
+  const p = `sections.${i}`;
+  let body = "";
+  switch (s.type) {
+    case "header":
+      body = F("Title", `${p}.title`) + F("Tagline", `${p}.tagline`) + SEL("Align", `${p}.align`, ["left", "center", "right"]) +
+        F("Badges", `${p}.badges`, { area: 1, kind: "badges", ph: BADGE_PH }); break;
+    case "paragraph": body = F("Title", `${p}.title`) + F("Text", `${p}.text`, { area: 1, rows: 5 }); break;
+    case "note": body = F("Text", `${p}.text`, { area: 1 }); break;
+    case "bullets": body = F("Title", `${p}.title`) + F("Points (one per line)", `${p}.points`, { area: 1, kind: "lines", rows: 6 }); break;
+    case "code":
+      body = F("Title", `${p}.title`) + F("Language", `${p}.lang`) + F("Intro text (optional)", `${p}.text`) +
+        F("Code", `${p}.code`, { area: 1, rows: 6 }); break;
+    case "table":
+      body = F("Title", `${p}.title`) + `<label class="f"><span>Rows (first line is the header, cells split by |)</span><textarea rows="6" data-path="${p}" data-kind="table">${esc(tableToText(s))}</textarea></label>`; break;
+    case "images":
+      body = F("Title", `${p}.title`) + SEL("Align", `${p}.align`, ["left", "center", "right"]) +
+        F("Images", `${p}.images`, { area: 1, kind: "images", ph: "src | alt | width (one image per line)" }); break;
+    case "badges": body = F("Title", `${p}.title`) + F("Badges", `${p}.badges`, { area: 1, kind: "badges", ph: BADGE_PH, rows: 6 }); break;
+    case "groups":
+      body = F("Title", `${p}.title`) + s.groups.map((g, j) =>
+        `<div class="card"><header><b>Group ${j + 1}</b><button data-act="del-group" data-i="${i}" data-j="${j}" title="Remove group">✕</button></header>` +
+        F("Name", `${p}.groups.${j}.name`) + F("Badges", `${p}.groups.${j}.badges`, { area: 1, kind: "badges", ph: BADGE_PH }) + `</div>`).join("") +
+        `<button data-act="add-group" data-i="${i}">Add group</button>`; break;
+  }
+  const rule = `<label class="chk"><input type="checkbox" data-path="${p}.rule" data-kind="bool"${s.rule ? " checked" : ""}> Divider after section</label>`;
+  return `<div class="card"><header><b>${TYPE_LABEL[s.type] || s.type}</b>` +
+    `<button data-act="up" data-i="${i}" title="Move up">↑</button><button data-act="down" data-i="${i}" title="Move down">↓</button>` +
+    `<button data-act="del" data-i="${i}" title="Remove section">✕</button></header>${body}${rule}</div>`;
+}
+function renderForm() {
+  $("form").innerHTML = (data.sections || []).map(sectionCard).join("");
+  document.querySelectorAll("aside fieldset [data-path]").forEach((el) => { el.value = getPath(data, el.dataset.path) ?? ""; });
+}
+
+/* ---------- data in / out ---------- */
+function load(obj) {
+  if (!obj || !Array.isArray(obj.sections)) throw new Error("JSON needs a \"sections\" array.");
+  data = obj; data.theme = { ...DEFAULT_THEME, ...(data.theme || {}) };
+  renderForm(); update();
+}
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ---------- events ---------- */
+function wire() {
+  document.addEventListener("input", (e) => {
+    const el = e.target, path = el.dataset && el.dataset.path;
+    if (!path) return;
+    const kind = el.dataset.kind;
+    if (kind === "table") textToTable(getPath(data, path), el.value);
+    else setPath(data, path, kind === "bool" ? el.checked : KINDS[kind] ? KINDS[kind].from(el.value) : el.value);
+    update();
+  });
+  $("file").addEventListener("change", (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { try { load(JSON.parse(r.result)); } catch (err) { showError("Could not load file: " + err.message); } };
+    r.readAsText(f); e.target.value = "";
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const i = +b.dataset.i, j = +b.dataset.j, S = data.sections;
+    switch (b.dataset.act) {
+      case "up": if (i > 0) [S[i - 1], S[i]] = [S[i], S[i - 1]]; break;
+      case "down": if (i < S.length - 1) [S[i + 1], S[i]] = [S[i], S[i + 1]]; break;
+      case "del": S.splice(i, 1); break;
+      case "add": S.push(newSection($("add-type").value)); break;
+      case "add-group": S[i].groups.push({ name: "Group", badges: [] }); break;
+      case "del-group": S[i].groups.splice(j, 1); break;
+      case "upload": $("file").click(); return;
+      case "download-json": download("readme-data.json", JSON.stringify(data, null, 2), "application/json"); return;
+      case "download-md": download("README.md", $("raw").textContent, "text/markdown"); return;
+      case "copy": navigator.clipboard.writeText($("raw").textContent).catch(() => showError("Clipboard unavailable. Select the text in the Markdown tab instead.")); return;
+      case "reset": if (confirm("Reset to the example?")) load(JSON.parse(JSON.stringify(example))); return;
+      case "bg": $("rendered").classList.toggle("light"); return;
+      case "tab":
+        $("rendered").hidden = b.dataset.tab !== "preview"; $("raw").hidden = b.dataset.tab !== "raw";
+        document.querySelectorAll("[data-act=tab]").forEach((t) => t.classList.toggle("on", t === b)); return;
+    }
+    renderForm(); update();
+  });
+}
+
+/* ---------- boot ---------- */
+(async function init() {
+  $("add-type").innerHTML = SECTION_TYPES.map((t) => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join("");
+  wire();
+  try {
+    const [t, ex] = await Promise.all([
+      fetch("templates/readme.md.j2").then((r) => r.text()),
+      fetch("data/example.json").then((r) => r.json()),
+    ]);
+    template = t; example = ex;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* ignore */ }
+    load(saved && Array.isArray(saved.sections) ? saved : JSON.parse(JSON.stringify(ex)));
+  } catch (e) {
+    showError("Could not load the template or example. Serve this folder over http (python -m http.server 8000), not file://.");
+  }
+})();
