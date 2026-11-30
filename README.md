@@ -8,8 +8,6 @@
 ![Jinja2](https://img.shields.io/badge/Jinja2-2d2d2d?style=for-the-badge&logo=jinja&logoColor=fed001)
 ![Nunjucks](https://img.shields.io/badge/Nunjucks-fed001?style=for-the-badge&logo=nunjucks&logoColor=2d2d2d)
 ![JavaScript](https://img.shields.io/badge/JavaScript-2d2d2d?style=for-the-badge&logo=javascript&logoColor=fed001)
-![Output](https://img.shields.io/badge/Output-README.md-fed001?style=for-the-badge&logoColor=2d2d2d)
-![Theme](https://img.shields.io/badge/Theme-Dark%20%26%20Gold-2d2d2d?style=for-the-badge&logoColor=fed001)
 ![License](https://img.shields.io/badge/License-GPLv3-fed001?style=for-the-badge&logo=gnu&logoColor=2d2d2d)
 
 </div>
@@ -25,7 +23,7 @@
 ## Installation
 
 ```bash
-git clone https://github.com/muhammadzaini213/README-Generator
+git clone https://github.com/Thrash-Technologies/Readme-Generator
 cd README-Generator
 
 python -m venv venv
