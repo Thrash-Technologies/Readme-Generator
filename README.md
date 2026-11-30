@@ -12,6 +12,15 @@
 
 </div>
 
+## Preview
+
+<p align="center">
+<img src="docs/web-editor.png" width="48%" alt="Live editor — form, preview, raw view">
+<img src="docs/web-markdown.png" width="48%" alt="Raw Markdown tab">
+</p>
+
+> Left: live preview pane. Right: raw Markdown output.
+
 ## Features
 
 - **Data separated from design**: README content lives in JSON, presentation lives in the template.
