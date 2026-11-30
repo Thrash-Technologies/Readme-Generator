@@ -7,10 +7,10 @@
 
 // Keep in sync with DEFAULT_THEME in generate.py
 const DEFAULT_THEME = { accent: "#fed001", dark: "#2d2d2d", badge_style: "for-the-badge" };
-const SECTION_TYPES = ["paragraph", "bullets", "code", "table", "images", "badges", "groups", "note", "header"];
+const SECTION_TYPES = ["paragraph", "bullets", "code", "table", "gallery", "images", "badges", "groups", "note", "header"];
 const TYPE_LABEL = {
   header: "Header", paragraph: "Paragraph", note: "Note", bullets: "Bullets", code: "Code block",
-  table: "Table", images: "Images", badges: "Badges / links", groups: "Grouped badges",
+  table: "Table", gallery: "Gallery table", images: "Images", badges: "Badges / links", groups: "Grouped badges",
 };
 const STORE_KEY = "readme-generator-data";
 const BADGE_COLS = ["label", "url", "variant", "logo"];
@@ -39,6 +39,26 @@ const KINDS = {
   lines:  { to: (v) => (v || []).join("\n"), from: (t) => t.split("\n").map((s) => s.trim()).filter(Boolean) },
   badges: { to: (v) => toCols(v, BADGE_COLS), from: (t) => fromCols(t, BADGE_COLS) },
   images: { to: (v) => toCols(v, IMG_COLS),   from: (t) => fromCols(t, IMG_COLS) },
+  gallery: {
+    to: (v) => (v || []).map((e) => [
+      e.title || "", e.role || "", e.description || "", e.image || "", e.url || "",
+      (e.badges || []).map((b) => b.label + "@" + (b.url || "") + (b.variant ? "~" + b.variant : "")).join("; "),
+    ].join(" | ")).join("\n"),
+    from: (t) => t.split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
+      const c = line.split("|").map((x) => x.trim());
+      while (c.length && !c[c.length - 1]) c.pop();
+      const e = clean({ title: c[0] || "", role: c[1] || "", description: c[2] || "", image: c[3] || "", url: c[4] || "" });
+      const bs = (c[5] || "").split(";").map((x) => x.trim()).filter(Boolean).map((tok) => {
+        const at = tok.indexOf("@"), tilde = tok.indexOf("~");
+        const b = at < 0 ? { label: tok }
+          : { label: tok.slice(0, at), url: tok.slice(at + 1, tilde < 0 ? undefined : tilde) };
+        if (tilde >= 0) b.variant = tok.slice(tilde + 1);
+        return clean(b);
+      });
+      if (bs.length) e.badges = bs;
+      return e;
+    }),
+  },
 };
 const tableToText = (s) => [s.headers || [], ...(s.rows || [])].map((r) => r.join(" | ")).join("\n");
 const textToTable = (s, t) => {
@@ -77,6 +97,7 @@ function newSection(type) {
     bullets: { title: "Features", points: [] },
     code: { title: "Usage", lang: "bash", text: "", code: "" },
     table: { title: "Options", headers: ["Name", "Description"], rows: [] },
+    gallery: { title: "My Games", columns: "3", width: "33%", entries: [] },
     images: { title: "Preview", align: "center", images: [] },
     badges: { title: "Connect", badges: [] },
     groups: { title: "Tech Stack", groups: [{ name: "Group", badges: [] }] },
@@ -95,6 +116,7 @@ function F(label, path, o = {}) {
 }
 const SEL = (label, path, opts) => `<label class="f"><span>${label}</span><select data-path="${path}">${opts.map((o) => `<option${o === getPath(data, path) ? " selected" : ""}>${o}</option>`).join("")}</select></label>`;
 const BADGE_PH = "label | url | accent or dark | logo (one badge per line)";
+const GAL_PH = "Title | Role | Description | Image URL | Link URL | label@url~variant (badges split by ; )";
 
 function sectionCard(s, i) {
   const p = `sections.${i}`;
@@ -111,6 +133,10 @@ function sectionCard(s, i) {
         F("Code", `${p}.code`, { area: 1, rows: 6 }); break;
     case "table":
       body = F("Title", `${p}.title`) + `<label class="f"><span>Rows (first line is the header, cells split by |)</span><textarea rows="6" data-path="${p}" data-kind="table">${esc(tableToText(s))}</textarea></label>`; break;
+    case "gallery":
+      body = F("Title", `${p}.title`) +
+        F("Entries (Title | Role | Description | Image URL | Link URL | Badges)", `${p}.entries`, { area: 1, kind: "gallery", rows: 6, ph: GAL_PH }) +
+        `<div class="row">` + F("Columns", `${p}.columns`) + F("Cell width", `${p}.width`, { ph: "33%" }) + `</div>`; break;
     case "images":
       body = F("Title", `${p}.title`) + SEL("Align", `${p}.align`, ["left", "center", "right"]) +
         F("Images", `${p}.images`, { area: 1, kind: "images", ph: "src | alt | width (one image per line)" }); break;
@@ -160,6 +186,7 @@ function wire() {
     r.readAsText(f); e.target.value = "";
   });
   document.addEventListener("click", (e) => {
+    if (e.target.id === "modal") { $("modal").hidden = true; return; }
     const b = e.target.closest("[data-act]"); if (!b) return;
     const i = +b.dataset.i, j = +b.dataset.j, S = data.sections;
     switch (b.dataset.act) {
@@ -173,6 +200,23 @@ function wire() {
       case "download-json": download("readme-data.json", JSON.stringify(data, null, 2), "application/json"); return;
       case "download-md": download("README.md", $("raw").textContent, "text/markdown"); return;
       case "copy": navigator.clipboard.writeText($("raw").textContent).catch(() => showError("Clipboard unavailable. Select the text in the Markdown tab instead.")); return;
+      case "copy-json": navigator.clipboard.writeText(JSON.stringify(data, null, 2)).catch(() => showError("Clipboard unavailable. Use Save JSON instead.")); return;
+      case "copy-prompt":
+        fetch("PROMPT.md")
+          .then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.text(); })
+          .then((t) => navigator.clipboard.writeText(t).catch(() => { throw new Error("clipboard"); }))
+          .catch((e) => showError(e.message === "clipboard"
+            ? "Clipboard unavailable."
+            : "Could not load PROMPT.md. Serve this folder over http (python -m http.server 8000)."));
+        return;
+      case "paste": $("paste").value = ""; $("modal-err").hidden = true; $("modal").hidden = false; $("paste").focus(); return;
+      case "paste-cancel": $("modal").hidden = true; return;
+      case "paste-load":
+        try {
+          load(JSON.parse($("paste").value));
+          $("modal").hidden = true;
+        } catch (err) { $("modal-err").hidden = false; $("modal-err").textContent = "Invalid JSON: " + err.message; }
+        return;
       case "reset": if (confirm("Reset to the example?")) load(JSON.parse(JSON.stringify(example))); return;
       case "bg": $("rendered").classList.toggle("light"); return;
       case "tab":
@@ -181,6 +225,7 @@ function wire() {
     }
     renderForm(); update();
   });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.id !== "paste") $("modal").hidden = true; });
 }
 
 /* ---------- boot ---------- */

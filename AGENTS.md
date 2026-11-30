@@ -21,7 +21,7 @@ No test suite, linter, or CI exists. Verify changes by running the CLI once and 
 - **Never read data keys named `items`, `keys`, `values`, `get`, `update`, `copy`**: Jinja2 resolves `s.items` to the dict method, nunjucks to the value. That is why bullets use `points`.
 - **Template output stays at column 0**: indented lines turn into Markdown code blocks. Surplus blank lines are removed by `tidy()`.
 - **`DEFAULT_THEME` and `tidy()` are duplicated** in `generate.py` and `app.js`. Change both together.
-- **Adding a section `type` requires touching 4 places**: branch in `templates/readme.md.j2`; in `app.js` — `SECTION_TYPES`, `TYPE_LABEL`, `newSection()`, `sectionCard()`; the table in `README.md`.
+- **Adding a section `type` requires touching 5 places**: branch in `templates/readme.md.j2`; in `app.js` — `SECTION_TYPES`, `TYPE_LABEL`, `newSection()`, `sectionCard()`; the table in `README.md`; the schema in `PROMPT.md`.
 - **Form fields bind via `data-path`**, not IDs. The delegated `input` listener in `wire()` writes through `setPath()`; `data-kind` (`lines`, `badges`, `images`, `table`, `bool`) converts textarea text to data. Structural buttons use `data-act`, handled by the `switch` in `wire()`. The form is re-rendered only after structural actions, never on typing (that would drop focus). Static `index.html` controls are ID-coupled to `$("id")` calls.
 - **Badge URLs** are built only in the `badge` macro of the template. Don't rebuild them in JS.
 - The web preview sanitizes with DOMPurify; keep it when changing `update()`.
@@ -31,6 +31,7 @@ No test suite, linter, or CI exists. Verify changes by running the CLI once and 
 - `data/*.json` ignored **except** `data/example.json`. `output/` also ignored.
 - `.nojekyll` must stay: GitHub Pages serves the repo root as-is, no build step.
 - Web version keeps data only in `localStorage` (key `readme-generator-data`); no upload.
+- `PROMPT.md` is fetched by `Copy LLM prompt` (button in the sidebar) and must stay in sync with the template schema.
 
 ## Conventions
 

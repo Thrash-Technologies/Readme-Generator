@@ -2,15 +2,17 @@
    Rendered by Jinja2 (generate.py) AND nunjucks (app.js): only syntax valid in both.
    Output lines start at column 0; tidy() collapses surplus blank lines.
    Never read dict keys named items/keys/values/get: Jinja2 returns the method. #}
-{% macro badge(b, theme) -%}
+{% macro badge(b, theme, fmt) -%}
 {%- set variant = b.variant or "dark" -%}
 {%- set bg = (b.bg or (theme.accent if variant == "accent" else theme.dark)) | replace("#", "") -%}
 {%- set fg = (b.logo_color or (theme.dark if variant == "accent" else theme.accent)) | replace("#", "") -%}
 {%- set style = b.style or theme.badge_style -%}
 {%- set lbl = b.label | replace("-", "--") | replace("_", "__") | urlencode -%}
 {%- set logo = ("&logo=" ~ b.logo ~ "&logoColor=" ~ fg) if b.logo else "" -%}
-{%- set img = "![" ~ b.label ~ "](https://img.shields.io/badge/" ~ lbl ~ "-" ~ bg ~ "?style=" ~ style ~ logo ~ ")" -%}
-{%- if b.url -%}[{{ img }}]({{ b.url }}){%- else -%}{{ img }}{%- endif -%}
+{%- set u = "https://img.shields.io/badge/" ~ lbl ~ "-" ~ bg ~ "?style=" ~ style ~ logo -%}
+{%- if fmt == "html" -%}
+{%- if b.url -%}<a href="{{ b.url }}"><img src="{{ u }}" alt="{{ b.label }}" /></a>{%- else -%}<img src="{{ u }}" alt="{{ b.label }}" />{%- endif -%}
+{%- elif b.url -%}[![{{ b.label }}]({{ u }})]({{ b.url }}){%- else -%}![{{ b.label }}]({{ u }}){%- endif -%}
 {%- endmacro %}
 {% for s in sections %}
 {% if s.type == "header" %}
@@ -21,7 +23,7 @@
 {% if s.tagline %}**{{ s.tagline }}**{% endif %}
 
 {% for b in s.badges -%}
-{{ badge(b, theme) }}
+{{ badge(b, theme, "md") }}
 {% endfor %}
 
 </div>
@@ -52,6 +54,25 @@
 {% for r in s.rows -%}
 |{% for c in r %} {{ c }} |{% endfor %}
 {% endfor %}
+{% elif s.type == "gallery" %}
+{% set cols = ((s.columns or 3) | int) or 3 %}
+{% set n = (s.entries or []) | length %}
+<table>
+{% for i in range(0, n, cols) %}
+<tr>
+{% for e in (s.entries or []) %}{% if loop.index0 >= i and loop.index0 < i + cols %}
+<td align="center" width="{{ s.width or '33%' }}">{% if e.url %}<a href="{{ e.url }}"><img src="{{ e.image }}" width="100%" alt="{{ e.title }}" /></a>{% else %}<img src="{{ e.image }}" width="100%" alt="{{ e.title }}" />{% endif %}</td>{% endif %}{% endfor %}
+</tr>
+<tr>
+{% for e in (s.entries or []) %}{% if loop.index0 >= i and loop.index0 < i + cols %}
+<td align="center" valign="top"><br/><strong>{{ e.title }}</strong>{% if e.role %}<br/><sub>{{ e.role }}</sub>{% endif %}{% if e.description %}<br/><sub>{{ e.description }}</sub>{% endif %}</td>{% endif %}{% endfor %}
+</tr>
+<tr>
+{% for e in (s.entries or []) %}{% if loop.index0 >= i and loop.index0 < i + cols %}
+<td align="center"><br/>{% for b in (e.badges or []) %}{{ badge(b, theme, "html") }} {% endfor %}</td>{% endif %}{% endfor %}
+</tr>
+{% endfor %}
+</table>
 {% elif s.type == "images" %}
 <p align="{{ s.align or 'center' }}">
 {% for im in s.images -%}
@@ -60,14 +81,14 @@
 </p>
 {% elif s.type == "badges" %}
 {% for b in s.badges -%}
-{{ badge(b, theme) }}
+{{ badge(b, theme, "md") }}
 {% endfor %}
 {% elif s.type == "groups" %}
 {% for g in s.groups %}
 ### {{ g.name }}
 
 {% for b in g.badges -%}
-{{ badge(b, theme) }}
+{{ badge(b, theme, "md") }}
 {% endfor %}
 
 {% endfor %}

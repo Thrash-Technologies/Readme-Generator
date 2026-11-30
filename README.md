@@ -16,9 +16,9 @@
 
 - **Data separated from design**: README content lives in JSON, presentation lives in the template.
 - **Badge builder**: shields.io badges with accent/dark variants, logos and links, colored from one theme.
-- **Nine section types**: header, paragraph, note, bullets, code, table, images, badges, grouped badges.
+- **Ten section types**: header, paragraph, note, bullets, code, table, gallery, images, badges, grouped badges.
 - **One template, two engines**: the CLI (Jinja2) and the web app (nunjucks) render the same file.
-- **Web editor**: form, live preview, raw Markdown view, copy and download. No server, no upload.
+- **Web editor**: form, live preview, raw Markdown view, JSON paste and copy, LLM prompt included. No server, no upload.
 
 ## Installation
 
@@ -43,11 +43,15 @@ python generate.py data/my-project.json -o README.md # specify output path
 python generate.py data/my-project.json --stdout     # print to the terminal
 ```
 
+> Generate the JSON with your own LLM: copy [PROMPT.md](PROMPT.md) into the model, then load its answer with `Paste JSON` or save it for the CLI.
+
 ## Web version (GitHub Pages)
 
 `index.html` + `app.js` render the same template **entirely in your browser** (via [nunjucks](https://mozilla.github.io/nunjucks/)).
 
 - **Live preview**: edits apply as you type
+- **JSON in and out**: load a file, paste raw JSON, copy or save it back
+- **LLM prompt**: `Copy LLM prompt` puts the full schema on your clipboard
 - **Theme editor**: accent color, dark color and badge style
 - **Your data stays local**: autosaved to `localStorage`; load and save JSON files as you like
 
@@ -77,6 +81,7 @@ The order of sections in the README follows the order of the `sections` array. E
 | `bullets` | List of points | `points` → `["...", "..."]` |
 | `code` | Fenced code block | `lang`, `code`, `text?` |
 | `table` | Table | `headers`, `rows` |
+| `gallery` | HTML card grid | `columns?`, `width?`, `entries` → `[{title, role?, description?, image, url?, badges?}]` |
 | `images` | Image row | `images` → `[{src, alt?, width?}]`, `align?` |
 | `badges` | Badges or link buttons | `badges` → `[{label, url?, variant?, logo?}]` |
 | `groups` | Badges under sub-headings | `groups` → `[{name, badges}]` |

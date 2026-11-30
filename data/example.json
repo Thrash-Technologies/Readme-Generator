@@ -23,6 +23,35 @@
     },
     { "type": "note", "text": "Screenshots are fictional." },
     {
+      "type": "gallery",
+      "title": "More Games",
+      "columns": "3",
+      "width": "33%",
+      "entries": [
+        {
+          "title": "Neon Drifter",
+          "role": "Gameplay Programmer",
+          "description": "A neon arcade racer built for a 48-hour jam.",
+          "image": "https://placehold.co/400x225/141414/fed001?text=Neon+Drifter",
+          "url": "https://example.com/neon-drifter",
+          "badges": [
+            { "label": "GitHub", "url": "https://example.com/neon-drifter-repo", "variant": "accent", "logo": "github" },
+            { "label": "ITCH.IO", "url": "https://example.com/neon-drifter-itch", "logo": "itch.io" }
+          ]
+        },
+        {
+          "title": "Moss Kingdom",
+          "role": "Designer",
+          "description": "A cozy kingdom-builder about growing the world's oldest forest.",
+          "image": "https://placehold.co/400x225/141414/fed001?text=Moss+Kingdom",
+          "url": "https://example.com/moss-kingdom",
+          "badges": [
+            { "label": "ITCH.IO", "url": "https://example.com/moss-kingdom-itch", "logo": "itch.io" }
+          ]
+        }
+      ]
+    },
+    {
       "type": "bullets",
       "title": "Features",
       "points": [
