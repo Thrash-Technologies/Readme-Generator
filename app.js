@@ -35,24 +35,47 @@ const fromCols = (t, names) => t.split("\n").map((l) => l.trim()).filter(Boolean
   const c = l.split("|").map((x) => x.trim());
   return clean(Object.fromEntries(names.map((n, i) => [n, c[i]])));
 });
+// The text form only shows some columns. Carry the others (bg, style, logo_color, ...)
+// over from the previous item: the one with the same name, or else the same line.
+function keepHidden(items, prev, shown) {
+  if (!Array.isArray(prev)) return items;
+  const name = shown[0];
+  return items.map((item, i) => {
+    const old = prev[i]?.[name] === item[name] ? prev[i]
+      : prev.find((x) => x && x[name] === item[name]) || (items.length === prev.length ? prev[i] : null);
+    const hidden = Object.entries(old || {}).filter(([k]) => !shown.includes(k));
+    return { ...item, ...Object.fromEntries(hidden) };
+  });
+}
 const KINDS = {
   lines:  { to: (v) => (v || []).join("\n"), from: (t) => t.split("\n").map((s) => s.trim()).filter(Boolean) },
-  badges: { to: (v) => toCols(v, BADGE_COLS), from: (t) => fromCols(t, BADGE_COLS) },
-  images: { to: (v) => toCols(v, IMG_COLS),   from: (t) => fromCols(t, IMG_COLS) },
+  badges: { to: (v) => toCols(v, BADGE_COLS), from: (t, prev) => keepHidden(fromCols(t, BADGE_COLS), prev, BADGE_COLS) },
+  images: { to: (v) => toCols(v, IMG_COLS),   from: (t, prev) => keepHidden(fromCols(t, IMG_COLS), prev, IMG_COLS) },
   gallery: {
     to: (v) => (v || []).map((e) => [
       e.title || "", e.role || "", e.description || "", e.image || "", e.url || "",
       (e.badges || []).map((b) => b.label + "@" + (b.url || "") + (b.variant ? "~" + b.variant : "")).join("; "),
     ].join(" | ")).join("\n"),
-    from: (t) => t.split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
+    from: (t, prev) => t.split("\n").map((s) => s.trim()).filter(Boolean).map((line, idx) => {
       const c = line.split("|").map((x) => x.trim());
       while (c.length && !c[c.length - 1]) c.pop();
       const e = clean({ title: c[0] || "", role: c[1] || "", description: c[2] || "", image: c[3] || "", url: c[4] || "" });
-      const bs = (c[5] || "").split(";").map((x) => x.trim()).filter(Boolean).map((tok) => {
+      const prevItem = Array.isArray(prev) ? (prev[idx] || prev.find((x) => x.title && x.title === e.title)) : null;
+      const bs = (c[5] || "").split(";").map((x) => x.trim()).filter(Boolean).map((tok, bi) => {
         const at = tok.indexOf("@"), tilde = tok.indexOf("~");
         const b = at < 0 ? { label: tok }
           : { label: tok.slice(0, at), url: tok.slice(at + 1, tilde < 0 ? undefined : tilde) };
         if (tilde >= 0) b.variant = tok.slice(tilde + 1);
+        if (prevItem && Array.isArray(prevItem.badges)) {
+          const oldB = prevItem.badges[bi]?.label === b.label
+            ? prevItem.badges[bi]
+            : prevItem.badges.find((x) => x.label === b.label);
+          if (oldB) {
+            for (const k of ["logo", "bg", "logo_color", "style"]) {
+              if (oldB[k] != null && oldB[k] !== "" && b[k] == null) b[k] = oldB[k];
+            }
+          }
+        }
         return clean(b);
       });
       if (bs.length) e.badges = bs;
@@ -142,7 +165,7 @@ function sectionCard(s, i) {
         F("Images", `${p}.images`, { area: 1, kind: "images", ph: "src | alt | width (one image per line)" }); break;
     case "badges": body = F("Title", `${p}.title`) + F("Badges", `${p}.badges`, { area: 1, kind: "badges", ph: BADGE_PH, rows: 6 }); break;
     case "groups":
-      body = F("Title", `${p}.title`) + s.groups.map((g, j) =>
+      body = F("Title", `${p}.title`) + (s.groups || []).map((g, j) =>
         `<div class="card"><header><b>Group ${j + 1}</b><button data-act="del-group" data-i="${i}" data-j="${j}" title="Remove group">✕</button></header>` +
         F("Name", `${p}.groups.${j}.name`) + F("Badges", `${p}.groups.${j}.badges`, { area: 1, kind: "badges", ph: BADGE_PH }) + `</div>`).join("") +
         `<button data-act="add-group" data-i="${i}">Add group</button>`; break;
@@ -173,10 +196,10 @@ function download(name, text, type) {
 function wire() {
   document.addEventListener("input", (e) => {
     const el = e.target, path = el.dataset && el.dataset.path;
-    if (!path) return;
+    if (!path || !data) return;
     const kind = el.dataset.kind;
     if (kind === "table") textToTable(getPath(data, path), el.value);
-    else setPath(data, path, kind === "bool" ? el.checked : KINDS[kind] ? KINDS[kind].from(el.value) : el.value);
+    else setPath(data, path, kind === "bool" ? el.checked : KINDS[kind] ? KINDS[kind].from(el.value, getPath(data, path)) : el.value);
     update();
   });
   $("file").addEventListener("change", (e) => {
@@ -187,14 +210,14 @@ function wire() {
   });
   document.addEventListener("click", (e) => {
     if (e.target.id === "modal") { $("modal").hidden = true; return; }
-    const b = e.target.closest("[data-act]"); if (!b) return;
+    const b = e.target.closest("[data-act]"); if (!b || !data) return;
     const i = +b.dataset.i, j = +b.dataset.j, S = data.sections;
     switch (b.dataset.act) {
       case "up": if (i > 0) [S[i - 1], S[i]] = [S[i], S[i - 1]]; break;
       case "down": if (i < S.length - 1) [S[i + 1], S[i]] = [S[i], S[i + 1]]; break;
       case "del": S.splice(i, 1); break;
       case "add": S.push(newSection($("add-type").value)); break;
-      case "add-group": S[i].groups.push({ name: "Group", badges: [] }); break;
+      case "add-group": if (!Array.isArray(S[i].groups)) S[i].groups = []; S[i].groups.push({ name: "Group", badges: [] }); break;
       case "del-group": S[i].groups.splice(j, 1); break;
       case "upload": $("file").click(); return;
       case "download-json": download("readme-data.json", JSON.stringify(data, null, 2), "application/json"); return;
@@ -232,15 +255,17 @@ function wire() {
 (async function init() {
   $("add-type").innerHTML = SECTION_TYPES.map((t) => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join("");
   wire();
+  const ok = (r) => { if (!r.ok) throw new Error(`${r.url}: HTTP ${r.status}`); return r; };
   try {
     const [t, ex] = await Promise.all([
-      fetch("templates/readme.md.j2").then((r) => r.text()),
-      fetch("data/example.json").then((r) => r.json()),
+      fetch("templates/readme.md.j2").then(ok).then((r) => r.text()),
+      fetch("data/example.json").then(ok).then((r) => r.json()),
     ]);
     template = t; example = ex;
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* ignore */ }
-    load(saved && Array.isArray(saved.sections) ? saved : JSON.parse(JSON.stringify(ex)));
+    try { load(saved); return; } catch (e) { /* nothing saved, or not usable: start from the example */ }
+    load(JSON.parse(JSON.stringify(ex)));
   } catch (e) {
     showError("Could not load the template or example. Serve this folder over http (python -m http.server 8000), not file://.");
   }
