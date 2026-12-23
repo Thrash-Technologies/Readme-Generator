@@ -16,6 +16,7 @@ Open an [issue](https://github.com/Thrash-Technologies/Readme-Generator/issues) 
 | Path | Content |
 |---|---|
 | `index.html`, `app.js` | Web version (nunjucks) |
+| `history.js` | Undo history, the same file in CV Generator and README Generator |
 | `generate.py` | Command line version (Jinja2) |
 | `templates/readme.md.j2` | The README template, used by both versions |
 | `data/example.json` | Example data |

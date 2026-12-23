@@ -114,6 +114,12 @@ legend{padding:0 6px;font-size:11px;font-weight:600;text-transform:uppercase;let
   aside{width:100%;border-right:0;border-bottom:1px solid var(--border);max-height:60vh}
   .view{overflow:visible}
 }
+.site-back { text-decoration: none; white-space: nowrap; }
+.site-back:hover { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 700px) {
+  header.top h1 { font-size: 13px; letter-spacing: .04em; }
+  .workspace .tabs { flex-wrap: wrap; height: auto; }
+}
 </style>
 </head>
 <body>
@@ -122,11 +128,13 @@ legend{padding:0 6px;font-size:11px;font-weight:600;text-transform:uppercase;let
     <h1>README <span>Generator</span></h1>
     <p class="sub">Edit the form, the Markdown updates as you type. Your data stays in this browser.</p>
   </div>
-  <span class="badge">Local only · no upload</span>
+  <a class="badge site-back" href="https://thrash-technologies.github.io/Official-Website/" target="_blank" rel="noopener noreferrer" title="Back to the Thrash Technologies official website" data-site-link>← Official Website</a>
 </header>
 <main>
 <aside>
   <div class="bar">
+    <button id="undo" data-act="undo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+    <button id="redo" data-act="redo" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
     <button data-act="upload">Load JSON</button>
     <button data-act="paste">Paste JSON</button>
     <button data-act="download-json">Save JSON</button>
@@ -187,6 +195,7 @@ legend{padding:0 6px;font-size:11px;font-weight:600;text-transform:uppercase;let
 <script src="https://cdn.jsdelivr.net/npm/nunjucks@3.2.4/browser/nunjucks.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="history.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

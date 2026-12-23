@@ -59,6 +59,8 @@ python generate.py data/my-project.json --stdout     # print to the terminal
 `index.html` + `app.js` render the same template **entirely in your browser** (via [nunjucks](https://mozilla.github.io/nunjucks/)).
 
 - **Live preview**: edits apply as you type
+- **Undo and redo**: `Ctrl+Z` and `Ctrl+Shift+Z` (or the buttons) cover typing, removed sections, loaded files and Reset, until you close the page
+- **Quick download**: `Ctrl+Enter` saves the README.md
 - **JSON in and out**: load a file, paste raw JSON, copy or save it back
 - **LLM prompt**: `Copy LLM prompt` puts the full schema on your clipboard
 - **Theme editor**: accent color, dark color and badge style
@@ -114,6 +116,7 @@ All keys are optional. To change the layout, edit `templates/readme.md.j2`.
 ```
 README-Generator/
 ├── index.html               # web app UI (GitHub Pages entry point)
+├── history.js               # undo history
 ├── app.js                   # client-side renderer (nunjucks + form + preview)
 ├── generate.py              # JSON -> Markdown (CLI)
 ├── templates/readme.md.j2   # presentation template (shared by CLI & web)
