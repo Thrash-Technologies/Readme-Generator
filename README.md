@@ -33,7 +33,7 @@
 
 ```bash
 git clone https://github.com/Thrash-Technologies/Readme-Generator
-cd README-Generator
+cd Readme-Generator
 
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
