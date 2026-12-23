@@ -22,6 +22,7 @@ const getPath = (o, p) => p.split(".").reduce((a, k) => (a == null ? a : a[k]), 
 const setPath = (o, p, v) => { const ks = p.split("."), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
 
 let data, example, template;
+const undoHistory = createHistory();
 const env = new nunjucks.Environment(null, { autoescape: false });
 
 /* ---------- text <-> data kinds (one line per item, columns split by "|") ---------- */
@@ -99,7 +100,23 @@ function render() {
   return tidy(env.renderString(template, { sections: data.sections || [], theme }));
 }
 function showError(msg) { $("err").hidden = !msg; $("err").textContent = msg || ""; }
-function update() {
+function syncUndoButtons() {
+  $("undo").disabled = !undoHistory.canUndo();
+  $("redo").disabled = !undoHistory.canRedo();
+}
+function travel(step) {
+  const snapshot = undoHistory.move(step);
+  if (!snapshot) return;
+  const path = document.activeElement?.dataset?.path;
+  const aside = document.querySelector("aside"), top = [aside.scrollTop, window.scrollY];
+  load(JSON.parse(snapshot));
+  if (path) document.querySelector(`[data-path="${path}"]`)?.focus({ preventScroll: true });
+  aside.scrollTop = top[0]; window.scrollTo(0, top[1]);
+}
+// key: the edited field, so quick typing in one field is a single undo step
+function update(key = null) {
+  undoHistory.record(JSON.stringify(data), key);
+  syncUndoButtons();
   try {
     const md = render();
     $("raw").textContent = md;
@@ -200,7 +217,7 @@ function wire() {
     const kind = el.dataset.kind;
     if (kind === "table") textToTable(getPath(data, path), el.value);
     else setPath(data, path, kind === "bool" ? el.checked : KINDS[kind] ? KINDS[kind].from(el.value, getPath(data, path)) : el.value);
-    update();
+    update(path);
   });
   $("file").addEventListener("change", (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -219,6 +236,8 @@ function wire() {
       case "add": S.push(newSection($("add-type").value)); break;
       case "add-group": if (!Array.isArray(S[i].groups)) S[i].groups = []; S[i].groups.push({ name: "Group", badges: [] }); break;
       case "del-group": S[i].groups.splice(j, 1); break;
+      case "undo": travel(-1); return;
+      case "redo": travel(1); return;
       case "upload": $("file").click(); return;
       case "download-json": download("readme-data.json", JSON.stringify(data, null, 2), "application/json"); return;
       case "download-md": download("README.md", $("raw").textContent, "text/markdown"); return;
@@ -240,7 +259,7 @@ function wire() {
           $("modal").hidden = true;
         } catch (err) { $("modal-err").hidden = false; $("modal-err").textContent = "Invalid JSON: " + err.message; }
         return;
-      case "reset": if (confirm("Reset to the example?")) load(JSON.parse(JSON.stringify(example))); return;
+      case "reset": if (confirm("Reset to the example? You can undo this until you close the page.")) load(JSON.parse(JSON.stringify(example))); return;
       case "bg": $("rendered").classList.toggle("light"); return;
       case "tab":
         $("rendered").hidden = b.dataset.tab !== "preview"; $("raw").hidden = b.dataset.tab !== "raw";
@@ -249,6 +268,15 @@ function wire() {
     renderForm(); update();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.id !== "paste") $("modal").hidden = true; });
+  document.addEventListener("keydown", (e) => {
+    if (!data || !$("modal").hidden) return; // the paste box keeps its own undo
+    const step = undoKey(e);
+    if (step) { e.preventDefault(); travel(step); }
+    else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      document.querySelector("[data-act=download-md]").click();
+    }
+  });
 }
 
 /* ---------- boot ---------- */
